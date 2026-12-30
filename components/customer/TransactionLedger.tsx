@@ -10,21 +10,11 @@ import { useCustomerHistory } from '@/hooks/useCollection';
 import { useCustomer } from '@/hooks/useCustomer';
 import { formatINR } from '@/utils/format';
 import { useT } from '@/utils/i18n';
-import type { CollectionEntry, EntryKind } from '@/types';
+import { buildLedger, type Bubble } from '@/utils/ledger';
 import { useUIStore } from '@/store/ui.store';
 
 export interface TransactionLedgerProps {
   customerId: string;
-}
-
-interface Bubble {
-  id: string;
-  kind: EntryKind;
-  amount: number;
-  at: string; // ISO for time + sort
-  date: string; // yyyy-mm-dd for grouping
-  balanceAfter: number;
-  opening?: boolean;
 }
 
 type Row =
@@ -62,44 +52,7 @@ export function TransactionLedger({ customerId }: TransactionLedgerProps) {
   const rows = useMemo<Row[]>(() => {
     if (!customer) return [];
 
-    const asc = [...entries].sort((a, b) => a.collectedAt.localeCompare(b.collectedAt));
-    const givenExtra = asc
-      .filter((e) => e.kind === 'given')
-      .reduce((s, e) => s + e.amount, 0);
-    const openingDeal = Math.max(customer.dealAmount - givenExtra, 0);
-
-    const opening: Bubble = {
-      id: 'opening',
-      kind: 'given',
-      amount: openingDeal,
-      at: customer.createdAt || customer.startDate,
-      date: customer.startDate,
-      balanceAfter: openingDeal,
-      opening: true,
-    };
-
-    let balance = openingDeal;
-    const bubbles: Bubble[] = [opening];
-    for (const e of asc) {
-      const kind: EntryKind = e.kind ?? 'received';
-      balance += kind === 'given' ? e.amount : -e.amount;
-      bubbles.push({
-        id: e.id,
-        kind,
-        amount: e.amount,
-        at: e.collectedAt,
-        date: e.date,
-        balanceAfter: Math.max(balance, 0),
-      });
-    }
-
-    // Balances are computed oldest→newest above; display newest first:
-    // today on top, then yesterday, etc. Within a day, latest entry first.
-    // The opening deal always sits at the very bottom.
-    const display = bubbles
-      .filter((b) => !b.opening)
-      .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
-    display.push(opening);
+    const display = buildLedger(entries, customer);
 
     const out: Row[] = [];
     let lastDay = '';
@@ -153,7 +106,7 @@ export function TransactionLedger({ customerId }: TransactionLedgerProps) {
                   <Feather name={given ? 'arrow-up-right' : 'arrow-down-left'} size={16} color={accent} />
                 </View>
                 <View style={styles.bubbleMid}>
-                  <Text style={styles.bubbleAmount}>{formatINR(b.amount)}</Text>
+                  <Text style={[styles.bubbleAmount, { color: accent }]}>{formatINR(b.amount)}</Text>
                   <View style={styles.bubbleMeta}>
                     <Text style={[styles.bubbleKind, { color: accent }]}>
                       {(b.opening ? t('detail.opening') : given ? t('common.given') : t('common.received')).toUpperCase()}

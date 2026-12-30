@@ -113,6 +113,10 @@ export const recordGiven = async (
   return entry;
 };
 
+// Old entries have no `kind`; they were all payments received.
+export const isReceived = (e: CollectionEntry): boolean =>
+  (e.kind ?? 'received') === 'received';
+
 const byCollectedAtDesc = (a: CollectionEntry, b: CollectionEntry) =>
   b.collectedAt.localeCompare(a.collectedAt);
 const byDateDesc = (a: CollectionEntry, b: CollectionEntry) =>

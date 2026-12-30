@@ -47,3 +47,6 @@ yarn-error.*
 
 # Native module build output
 modules/*/android/build/
+
+# Firebase CLI deploy cache
+.firebase/

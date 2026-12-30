@@ -25,6 +25,9 @@ export interface Customer {
   createdAt: string;
   updatedAt: string;
   notes?: string;
+  // Secret id of this customer's public statement page (/s/<token>). Only set
+  // once a link has been shared; absent means nothing is published.
+  statementToken?: string;
 }
 
 export type EntryKind = 'received' | 'given';

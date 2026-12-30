@@ -1,7 +1,8 @@
 import {
   doc,
-  getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   collection,
   writeBatch,
 } from 'firebase/firestore';
@@ -76,11 +77,13 @@ const writeSnapshot = async (
 const readSnapshot = async (
   path: string[],
 ): Promise<{ header: SnapshotHeader; data: Data } | null> => {
-  const headerSnap = await getDoc(doc(db, path[0], ...path.slice(1)));
+  // FromServer: a restore/sync decision must use the real cloud copy, not
+  // whatever Firestore happens to have cached on the phone. Throws if offline.
+  const headerSnap = await getDocFromServer(doc(db, path[0], ...path.slice(1)));
   if (!headerSnap.exists()) return null;
   const header = headerSnap.data() as SnapshotHeader;
   const chunksColl = collection(db, ...(path as [string, ...string[]]), 'chunks');
-  const chunkDocs = await getDocs(chunksColl);
+  const chunkDocs = await getDocsFromServer(chunksColl);
   const joined = joinChunks(chunkDocs.docs.map((d) => d.data() as { i: number; part: string }));
   try {
     const data = JSON.parse(joined) as Data;
@@ -142,15 +145,31 @@ export const listCloudBackups = async (uid: string): Promise<{ date: string; cou
 
 // One-tap recovery: pull the latest live cloud copy into local (replaces all).
 // Use after data loss / fresh install on the same account.
-export const restoreLatestCloud = async (uid: string): Promise<{ ok: boolean; reason?: string }> => {
+export interface RestoreResult {
+  ok: boolean;
+  reason?: string;
+  customers?: number;
+  entries?: number;
+  savedAt?: string; // when that cloud copy was uploaded
+  unchanged?: boolean; // phone already had exactly this data
+}
+
+export const restoreLatestCloud = async (uid: string): Promise<RestoreResult> => {
   const cloud = await readSnapshot(livePath(uid));
   if (!cloud) return { ok: false, reason: 'No cloud data yet' };
+  const unchanged = signature(await snapshot()) === signature(cloud.data);
   await replaceAll(cloud.data.customers, cloud.data.collections);
   await AsyncStorage.multiSet([
     [VERSION_KEY, String(cloud.header.version)],
     [SIG_KEY, signature(cloud.data)],
   ]);
-  return { ok: true };
+  return {
+    ok: true,
+    customers: cloud.data.customers.length,
+    entries: cloud.data.collections.length,
+    savedAt: cloud.header.updatedAt,
+    unchanged,
+  };
 };
 
 // Restore a dated cloud backup into local (replaces all local data).

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from 'firebase/auth';
 import { signInOwner, signOutOwner } from '@/services/cloudAuth';
 import { initialSync, startSync, pushLive, pushDailyBackup } from '@/services/cloudSync';
+import { startStatementSync } from '@/services/statements';
 
 const EMAIL_KEY = 'fl:cloudEmail';
 
@@ -67,11 +68,16 @@ export const useCloudStore = create<CloudState>()((set, get) => ({
     set({ status: 'syncing', uid, errorMsg: null });
     try {
       await initialSync(uid);
-      const stop = startSync(uid, (s) => {
+      const stopSync = startSync(uid, (s) => {
         if (s === 'synced') set({ status: 'synced', lastSyncedAt: new Date().toISOString() });
         else if (s === 'syncing') set({ status: 'syncing' });
         else set({ status: 'error' });
       });
+      const stopStatements = startStatementSync(uid);
+      const stop = () => {
+        stopSync();
+        stopStatements();
+      };
       set({ _stopSync: stop, status: 'synced', lastSyncedAt: new Date().toISOString() });
     } catch (e) {
       set({ status: 'error', errorMsg: (e as Error).message });

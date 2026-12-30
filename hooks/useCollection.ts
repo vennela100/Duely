@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
+  isReceived,
   recordCollection,
   subscribeCustomerEntries,
   subscribeEntriesInRange,
 } from '@/services/collections.service';
 import { sendCollectionSMS } from '@/services/sms.service';
+import { getStatementLink } from '@/services/statements';
 import { useCollectionStore } from '@/store/collection.store';
 import { useUIStore } from '@/store/ui.store';
 import { today } from '@/utils/date';
@@ -101,8 +103,9 @@ export const useEntriesInRange = (from: string, to: string) => {
     return () => unsub();
   }, [user, from, to]);
 
+  // Collected total: received only. `entries` still includes given ones.
   const total = useMemo(
-    () => entries.reduce((sum, e) => sum + e.amount, 0),
+    () => entries.filter(isReceived).reduce((sum, e) => sum + e.amount, 0),
     [entries],
   );
 
@@ -133,6 +136,9 @@ export const useRecordCollection = () => {
 
       let smsResult: { ok: boolean; reason?: string } | undefined;
       if (args.sendSMS) {
+        // Statement link for the receipt (null when cloud sync is off, or on
+        // any failure — the receipt then just goes without the link line).
+        const link = await getStatementLink(args.customer.id).catch(() => null);
         const projectedTotal = args.customer.totalCollected + args.amount;
         const projectedDay = args.customer.daysCollected + 1;
         smsResult = await sendCollectionSMS({
@@ -146,6 +152,7 @@ export const useRecordCollection = () => {
           date: args.date ?? today(),
           lang: args.lang,
           simSubscriptionId: args.simSubscriptionId,
+          link,
         });
       }
 
