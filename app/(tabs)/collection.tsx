@@ -150,7 +150,7 @@ export default function CollectScreen() {
       <FlashList
         data={list}
         keyExtractor={(c) => c.id}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         renderItem={({ item }: { item: Customer }) => {
@@ -166,7 +166,7 @@ export default function CollectScreen() {
             >
               <Avatar name={item.name} photo={item.photo} size={44} />
               <View style={styles.rowMid}>
-                <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
                 <Text style={styles.rowSub}>{formatINR(remainingAmount(item))} {t('common.due').toLowerCase()}</Text>
               </View>
               {collected ? (
@@ -212,7 +212,7 @@ export default function CollectScreen() {
                   <Pressable style={styles.tRow} onPress={() => { setTxnOpen(false); router.push(`/customer/${e.customerId}`); }}>
                     <Avatar name={e.customerName} size={38} />
                     <View style={styles.tMid}>
-                      <Text style={styles.tName} numberOfLines={1}>{e.customerName}</Text>
+                      <Text style={styles.tName} numberOfLines={2}>{e.customerName}</Text>
                       <Text style={styles.tTime}>{timeOf(e.collectedAt)}</Text>
                     </View>
                     <Text style={styles.tAmt}>+{formatINR(e.amount)}</Text>
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   sheetClose: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
   tRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   tMid: { flex: 1, minWidth: 0 },
-  tName: { fontFamily: Typography.heading, fontSize: 15, color: Colors.textPrimary },
+  tName: { fontFamily: Typography.heading, fontSize: 20, color: Colors.textPrimary },
   tTime: { fontFamily: Typography.body, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   tAmt: { fontFamily: Typography.heading, fontSize: 16, color: Colors.amountPositive },
   tDivider: { height: 1, backgroundColor: Colors.borderLight, marginLeft: 50 },
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
 
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   rowMid: { flex: 1, minWidth: 0 },
-  rowName: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary, letterSpacing: -0.3 },
+  rowName: { fontFamily: Typography.heading, fontSize: 20, color: Colors.textPrimary, letterSpacing: -0.3 },
   rowSub: { fontFamily: Typography.body, fontSize: 13, color: Colors.textSecondary, marginTop: 2 },
   collectBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, backgroundColor: Colors.dangerLight, borderRadius: Radius.full },
   collectText: { fontFamily: Typography.heading, fontSize: 13, color: Colors.amountNegative },

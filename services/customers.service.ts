@@ -11,6 +11,7 @@ import {
   ready,
   genId,
 } from './localdb';
+import { deleteStatement } from './statements';
 
 // Local-storage backed. `uid` is accepted for signature compatibility but unused
 // (single-device app — no multi-tenant separation needed).
@@ -59,7 +60,11 @@ export const updateCustomer = async (
 };
 
 export const deleteCustomer = async (_uid: string, id: string): Promise<void> => {
+  const token = getCustomers().find((c) => c.id === id)?.statementToken;
   await removeCustomerById(id);
+  // Take their statement page offline too. Best-effort: offline/failed deletes
+  // leave a page that still only shows this customer's own data.
+  if (token) deleteStatement(token).catch(() => {});
 };
 
 const withDerivedStatus = (c: Customer): Customer => ({

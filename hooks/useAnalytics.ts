@@ -5,6 +5,7 @@ import { useEntriesInRange, useTodayCollection } from './useCollection';
 import { useUIStore } from '@/store/ui.store';
 import { last7Days, toISODate } from '@/utils/date';
 import { remainingAmount, calcProfit } from '@/utils/calc';
+import { isReceived } from '@/services/collections.service';
 import type { Customer } from '@/types';
 
 interface DashboardStats {
@@ -87,7 +88,7 @@ export const useLast7DaysChart = (): { data: ChartPoint[]; loading: boolean } =>
   const data = useMemo<ChartPoint[]>(() => {
     const map = new Map<string, number>();
     for (const d of days) map.set(d, 0);
-    for (const e of entries) {
+    for (const e of entries.filter(isReceived)) {
       map.set(e.date, (map.get(e.date) ?? 0) + e.amount);
     }
     return days.map((date) => ({ date, total: map.get(date) ?? 0 }));
@@ -99,7 +100,8 @@ export const useLast7DaysChart = (): { data: ChartPoint[]; loading: boolean } =>
 interface SeriesPoint {
   date: string; // representative ISO (for the chart's today-highlight)
   label: string;
-  total: number;
+  total: number; // collected (received)
+  given: number; // lent out
 }
 
 interface RangeAnalytics {
@@ -132,7 +134,7 @@ export const useRangeAnalytics = (from: string, to: string): RangeAnalytics => {
     const span = daysBetweenCount(from, to);
     const monthly = span > 45;
 
-    const buckets = new Map<string, { label: string; date: string; total: number }>();
+    const buckets = new Map<string, { label: string; date: string; total: number; given: number }>();
     const keyOf = (iso: string) => (monthly ? iso.slice(0, 7) : iso);
 
     // seed buckets so the axis is continuous
@@ -146,6 +148,7 @@ export const useRangeAnalytics = (from: string, to: string): RangeAnalytics => {
           label: cur.toLocaleDateString(locale, { month: 'short' }),
           date: `${k}-15`,
           total: 0,
+          given: 0,
         });
         cur.setMonth(cur.getMonth() + 1);
       }
@@ -159,6 +162,7 @@ export const useRangeAnalytics = (from: string, to: string): RangeAnalytics => {
           label: cur.toLocaleDateString(locale, { day: 'numeric' }),
           date: k,
           total: 0,
+          given: 0,
         });
         cur.setDate(cur.getDate() + 1);
       }
@@ -169,6 +173,11 @@ export const useRangeAnalytics = (from: string, to: string): RangeAnalytics => {
       const b = buckets.get(k);
       if (b) b.total += e.amount;
     }
+    for (const e of entries) {
+      if (isReceived(e)) continue;
+      const b = buckets.get(keyOf(e.date));
+      if (b) b.given += e.amount;
+    }
 
     return {
       receivedTotal,
@@ -178,6 +187,7 @@ export const useRangeAnalytics = (from: string, to: string): RangeAnalytics => {
         date: b.date,
         label: b.label,
         total: b.total,
+        given: b.given,
       })),
       loading,
     };

@@ -4,13 +4,22 @@ Stack: Expo SDK 56, expo-router, Firebase, TypeScript.
 
 ## Firebase setup (one-time, in Firebase Console)
 
-Project: `finance-6efdb` (already wired in `services/firebase.ts`).
+Project: `duely-d2e9d` (wired in `services/firebase.ts`; owner account duely440@gmail.com).
+The old `finance-6efdb` project is no longer used.
 
-1. Open https://console.firebase.google.com/project/finance-6efdb
+1. Open https://console.firebase.google.com/project/duely-d2e9d
 2. **Authentication** → Sign-in method → enable **Email/Password**
-3. **Authentication** → Users → add test user (e.g. `owner@test.com` / `password123`)
-4. **Firestore Database** → Create database → Production mode → region `asia-south1` (Mumbai)
-5. Firestore → Rules → paste contents of `firestore.rules` → Publish
+3. **Firestore Database** → region `asia-south1` (Mumbai), Production mode
+
+## Deploy security rules + statement page
+
+`firebase.json` publishes `firestore.rules` and the customer statement site in
+`hosting/` (served at https://duely-d2e9d.web.app/s/<token>).
+
+```bash
+npx firebase-tools@latest login      # as a member of duely-d2e9d
+npx firebase-tools@latest deploy --only firestore:rules,hosting
+```
 
 ## Run
 

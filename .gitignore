@@ -44,3 +44,9 @@ yarn-error.*
 *.apk
 *.aab
 .expo-run/
+
+# Native module build output
+modules/*/android/build/
+
+# Firebase CLI deploy cache
+.firebase/

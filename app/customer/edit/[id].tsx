@@ -21,7 +21,7 @@ import { useCustomer } from '@/hooks/useCustomer';
 import { useUIStore } from '@/store/ui.store';
 import { updateCustomer } from '@/services/customers.service';
 import { calcDailyAmount, calcEndDate, calcProfit } from '@/utils/calc';
-import { formatINR, normalizePhone } from '@/utils/format';
+import { formatAmountInput, formatINR, normalizePhone } from '@/utils/format';
 import { formatDisplay } from '@/utils/date';
 import type { CustomerStatus } from '@/types';
 import { useT } from '@/utils/i18n';
@@ -51,8 +51,8 @@ export default function EditCustomerScreen() {
   const [phone, setPhone] = useState(customer?.phone ?? '');
   const [address, setAddress] = useState(customer?.address ?? '');
   const [notes, setNotes] = useState(customer?.notes ?? '');
-  const [dealAmount, setDealAmount] = useState(String(customer?.dealAmount ?? ''));
-  const [givenAmount, setGivenAmount] = useState(String(customer?.givenAmount ?? ''));
+  const [dealAmount, setDealAmount] = useState(formatAmountInput(String(customer?.dealAmount ?? '')));
+  const [givenAmount, setGivenAmount] = useState(formatAmountInput(String(customer?.givenAmount ?? '')));
   const [days, setDays] = useState(String(customer?.collectionDays ?? ''));
   const [status, setStatus] = useState<CustomerStatus>(customer?.status ?? 'active');
   const [submitting, setSubmitting] = useState(false);
@@ -167,7 +167,7 @@ export default function EditCustomerScreen() {
           <Input
             label={t('customerEdit.dealAmount')}
             value={dealAmount}
-            onChangeText={setDealAmount}
+            onChangeText={(v) => setDealAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.deal}
@@ -177,7 +177,7 @@ export default function EditCustomerScreen() {
           <Input
             label={t('customerEdit.givenAmount')}
             value={givenAmount}
-            onChangeText={setGivenAmount}
+            onChangeText={(v) => setGivenAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.given}

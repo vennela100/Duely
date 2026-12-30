@@ -28,12 +28,13 @@ import { updateCustomer } from '@/services/customers.service';
 import { daysBetween } from '@/utils/date';
 import { remainingAmount } from '@/utils/calc';
 import { formatINR } from '@/utils/format';
+import { byRecentlyUpdated } from '@/utils/ledger';
 import { useT } from '@/utils/i18n';
 import { BrandBar } from '@/components/ui/BrandBar';
 import type { Customer, CustomerStatus } from '@/types';
 
 type Filter = 'all' | CustomerStatus;
-type SortKey = 'name' | 'amount' | 'endDate' | 'daysRemaining';
+type SortKey = 'recent' | 'name' | 'amount' | 'endDate' | 'daysRemaining';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'customers.all' },
@@ -44,6 +45,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'recent', label: 'customers.recent' },
   { key: 'name', label: 'customers.name' },
   { key: 'amount', label: 'customers.amount' },
   { key: 'endDate', label: 'customers.endDate' },
@@ -60,7 +62,7 @@ export default function CustomersScreen() {
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [sortKey, setSortKey] = useState<SortKey>('recent');
   const [sortOpen, setSortOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [menuFor, setMenuFor] = useState<Customer | null>(null);
@@ -100,6 +102,8 @@ export default function CustomersScreen() {
     const sorted = [...list];
     sorted.sort((a, b) => {
       switch (sortKey) {
+        case 'recent':
+          return byRecentlyUpdated(a, b);
         case 'name':
           return a.name.localeCompare(b.name);
         case 'amount':
@@ -200,7 +204,7 @@ export default function CustomersScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.sortValue}>
-            {t(SORT_OPTIONS.find((o) => o.key === sortKey)?.label ?? 'customers.name')}
+            {t(SORT_OPTIONS.find((o) => o.key === sortKey)?.label ?? 'customers.recent')}
           </Text>
           <Feather name="chevron-down" size={14} color={Colors.textSecondary} />
         </Pressable>
@@ -230,7 +234,10 @@ export default function CustomersScreen() {
       <FlashList
         data={filtered}
         keyExtractor={(c) => c.id}
-        ListHeaderComponent={renderHeader}
+        // Pass the element, not the function: a new function each render made the
+        // list remount the header, closing the keyboard after every letter typed.
+        ListHeaderComponent={renderHeader()}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.rowDivider} />}
         renderItem={({ item }) => (
@@ -366,13 +373,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Typography.display,
-    fontSize: 32,
+    fontSize: 34,
     color: Colors.textPrimary,
     letterSpacing: -0.8,
   },
   subtitle: {
     fontFamily: Typography.body,
-    fontSize: 13,
+    fontSize: 15,
     color: Colors.textSecondary,
     marginTop: 2,
   },
@@ -386,9 +393,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     marginBottom: Spacing.sm,
   },
-  netLabel: { fontFamily: Typography.bodyMedium, fontSize: 13, color: Colors.textSecondary },
-  netSub: { fontFamily: Typography.body, fontSize: 11, color: Colors.textTertiary, marginTop: 3 },
-  netAmount: { fontFamily: Typography.display, fontSize: 22, color: Colors.amountNegative, letterSpacing: -0.5 },
+  netLabel: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textSecondary },
+  netSub: { fontFamily: Typography.body, fontSize: 13, color: Colors.textTertiary, marginTop: 3 },
+  netAmount: { fontFamily: Typography.display, fontSize: 24, color: Colors.amountNegative, letterSpacing: -0.5 },
   rowDivider: { height: 1, backgroundColor: Colors.borderLight, marginLeft: 64 },
   searchBox: {
     flexDirection: 'row',
@@ -406,12 +413,12 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontFamily: Typography.body,
-    fontSize: 14,
+    fontSize: 16,
     color: Colors.textPrimary,
     padding: 0,
   },
   searchIcon: {
-    fontSize: 16,
+    fontSize: 18,
   },
   chipsRow: {
     paddingVertical: Spacing.sm,
@@ -428,7 +435,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontFamily: Typography.bodyMedium,
-    fontSize: 13,
+    fontSize: 15,
     color: Colors.textSecondary,
   },
   chipLabelActive: {
@@ -443,7 +450,7 @@ const styles = StyleSheet.create({
   },
   sortLabel: {
     fontFamily: Typography.body,
-    fontSize: 12,
+    fontSize: 14,
     color: Colors.textTertiary,
   },
   sortButton: {
@@ -459,11 +466,11 @@ const styles = StyleSheet.create({
   },
   sortValue: {
     fontFamily: Typography.bodyMedium,
-    fontSize: 13,
+    fontSize: 15,
     color: Colors.textPrimary,
   },
   sortChevron: {
-    fontSize: 12,
+    fontSize: 14,
     color: Colors.textSecondary,
   },
   skeletonList: {
@@ -487,7 +494,7 @@ const styles = StyleSheet.create({
     ...Shadow.lg,
   },
   fabIcon: {
-    fontSize: 28,
+    fontSize: 30,
     color: Colors.textInverse,
     lineHeight: 30,
     fontFamily: Typography.heading,
@@ -508,15 +515,15 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: Typography.heading,
-    fontSize: 16,
+    fontSize: 18,
     color: Colors.textPrimary,
     marginBottom: Spacing.sm,
     paddingHorizontal: Spacing.sm,
   },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md, paddingHorizontal: Spacing.sm },
-  menuItemText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textPrimary },
+  menuItemText: { fontFamily: Typography.bodyMedium, fontSize: 17, color: Colors.textPrimary },
   menuCancel: { marginTop: Spacing.sm, paddingVertical: Spacing.md, alignItems: 'center', borderRadius: Radius.md, backgroundColor: Colors.surfaceElevated },
-  menuCancelText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textSecondary },
+  menuCancelText: { fontFamily: Typography.bodyMedium, fontSize: 17, color: Colors.textSecondary },
   modalRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -530,7 +537,7 @@ const styles = StyleSheet.create({
   },
   modalRowLabel: {
     fontFamily: Typography.body,
-    fontSize: 15,
+    fontSize: 17,
     color: Colors.textPrimary,
   },
   modalRowLabelActive: {
@@ -538,7 +545,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.bodyMedium,
   },
   modalCheck: {
-    fontSize: 16,
+    fontSize: 18,
     color: Colors.primary,
   },
 });

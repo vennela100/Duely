@@ -21,6 +21,7 @@ interface SMSParams {
   date: string;
   lang?: Lang;
   simSubscriptionId?: number | null;
+  link?: string | null; // statement page; omitted when cloud sync is off
 }
 
 // Receipt labels for the supported languages. Hindi and Telugu receipts also
@@ -68,7 +69,8 @@ export const buildCollectionMessage = (p: SMSParams, requested: Lang = p.lang ??
     `${en.day}: ${p.dayNumber}/${p.totalDays}`,
     `${en.remaining}: ${formatINR(remaining)}`,
   ].join('\n');
-  return `${localized}\n\n${english}\n\n- Duely`;
+  const link = p.link ? `\n\n${linkLines(lang, p.link)}` : '';
+  return `${localized}\n\n${english}${link}\n\n- Duely`;
 };
 
 // Fast2SMS wants a bare 10-digit Indian number.
@@ -77,21 +79,21 @@ const toLocalNumber = (phone: string): string => {
   return digits.length > 10 ? digits.slice(-10) : digits;
 };
 
-export const sendCollectionSMS = async (
-  p: SMSParams,
+const sendMessage = async (
+  phone: string,
+  message: string,
+  simSubscriptionId?: number | null,
 ): Promise<{ ok: boolean; reason?: string }> => {
-  const message = buildCollectionMessage(p, p.lang);
-
   // 1) Device SIM (Android dev build) — sends directly, no composer.
   if (isDirectSmsAvailable()) {
-    return sendDirectSms(p.phone, message, p.simSubscriptionId ?? null);
+    return sendDirectSms(phone, message, simSubscriptionId ?? null);
   }
 
   // 2) Fall back to HTTP gateway if a key is configured.
   if (!FAST2SMS_KEY) {
     return { ok: false, reason: 'No SMS method available (device SMS needs a dev build; or set a gateway key)' };
   }
-  const number = toLocalNumber(p.phone);
+  const number = toLocalNumber(phone);
   try {
     const res = await fetch(FAST2SMS_URL, {
       method: 'POST',
@@ -118,6 +120,56 @@ export const sendCollectionSMS = async (
     return { ok: false, reason: (e as Error).message };
   }
 };
+
+export const sendCollectionSMS = async (
+  p: SMSParams,
+): Promise<{ ok: boolean; reason?: string }> =>
+  sendMessage(p.phone, buildCollectionMessage(p, p.lang), p.simSubscriptionId);
+
+interface LoanSMSParams {
+  customerName: string;
+  phone: string;
+  givenAmount: number;
+  date: string;
+  lang?: Lang;
+  simSubscriptionId?: number | null;
+  link?: string | null; // statement page; omitted when cloud sync is off
+}
+
+const LOAN_LABELS: Record<Lang, { greeting: string; taken: string; date: string; viewAll: string }> = {
+  en: { greeting: 'Dear', taken: 'Amount taken', date: 'Date', viewAll: 'View all transactions' },
+  hi: { greeting: 'प्रिय', taken: 'ली गई राशि', date: 'दिनांक', viewAll: 'सभी लेनदेन देखें' },
+  te: { greeting: 'ప్రియ', taken: 'తీసుకున్న మొత్తం', date: 'తేదీ', viewAll: 'అన్ని లావాదేవీలు చూడండి' },
+};
+
+// "View all transactions" line, localized + English, once per message.
+const linkLines = (lang: Lang, link: string): string =>
+  `${LOAN_LABELS[lang].viewAll} / ${LOAN_LABELS.en.viewAll}:\n${link}`;
+
+// Sent once when a customer is added: how much they took and on which date.
+// Bilingual like the receipts (English alone → Telugu + English).
+export const buildLoanMessage = (p: LoanSMSParams, requested: Lang = p.lang ?? 'te'): string => {
+  const lang: Lang = requested === 'en' ? 'te' : requested;
+  const block = (l: Lang) => {
+    const labels = LOAN_LABELS[l];
+    const locale = l === 'hi' ? 'hi-IN' : l === 'te' ? 'te-IN' : 'en-IN';
+    const date = new Date(`${p.date}T00:00:00`).toLocaleDateString(locale, {
+      day: '2-digit', month: 'short', year: 'numeric',
+    });
+    return [
+      `${labels.greeting} ${p.customerName},`,
+      `${labels.taken}: ${formatINR(p.givenAmount)}`,
+      `${labels.date}: ${date}`,
+    ].join('\n');
+  };
+  const link = p.link ? `\n\n${linkLines(lang, p.link)}` : '';
+  return `${block(lang)}\n\n${block('en')}${link}\n\n- Duely`;
+};
+
+export const sendLoanSMS = async (
+  p: LoanSMSParams,
+): Promise<{ ok: boolean; reason?: string }> =>
+  sendMessage(p.phone, buildLoanMessage(p, p.lang), p.simSubscriptionId);
 
 // SMS is possible if the device can send directly (Android dev build) or a
 // gateway key is configured. Drives the modal's "Send SMS" toggle.

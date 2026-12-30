@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,8 @@ import { listCloudBackups, restoreCloudBackup, restoreLatestCloud } from '@/serv
 import {
   connectDrive,
   disconnectDrive,
+  DRIVE_SCOPE_DENIED,
+  DRIVE_SIGNED_OUT,
   isDriveLinked,
   uploadDriveBackup,
   listDriveBackups,
@@ -102,6 +104,8 @@ export default function ProfileScreen() {
   const [cloudOpen, setCloudOpen] = useState(false);
   const [cloudEmail, setCloudEmail] = useState(cloud.email ?? '');
   const [cloudPw, setCloudPw] = useState('');
+  const [showCloudPw, setShowCloudPw] = useState(false);
+  const cloudPwRef = useRef<TextInput>(null);
   const [cloudRestoreOpen, setCloudRestoreOpen] = useState(false);
   const [cloudBackups, setCloudBackups] = useState<{ date: string }[]>([]);
 
@@ -116,24 +120,39 @@ export default function ProfileScreen() {
       setCloudOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) {
-      Alert.alert(t('profile.cloudConnectFailed'), t('common.error'));
+      Alert.alert(t('profile.cloudConnectFailed'), cloudErrorText((e as { code?: string }).code, t));
     }
   };
 
   const restoreLatest = () => {
-    if (!cloud.uid) return;
+    if (!cloud.uid) {
+      Alert.alert(t('profile.restoreLatest'), t('profile.cloudNotConnected'));
+      return;
+    }
     Alert.alert(t('profile.restoreLatest'), t('profile.restoreLatestConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.restore'),
         style: 'destructive',
         onPress: () => runBusy(t('common.loading'), async () => {
-          const res = await restoreLatestCloud(cloud.uid!);
-          if (res.ok) {
+          try {
+            const res = await restoreLatestCloud(cloud.uid!);
+            if (!res.ok) {
+              Alert.alert(t('profile.nothingToRestore'), t('profile.noCloudCopy'));
+              return;
+            }
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-            Alert.alert(t('profile.restored'), t('profile.latestCloudRestored'));
-          } else {
-            Alert.alert(t('profile.nothingToRestore'), t('common.error'));
+            const when = res.savedAt ? new Date(res.savedAt).toLocaleString() : '';
+            const summary = t('profile.restoredCounts')
+              .replace('{customers}', String(res.customers ?? 0))
+              .replace('{entries}', String(res.entries ?? 0))
+              .replace('{when}', when);
+            Alert.alert(
+              t('profile.restored'),
+              res.unchanged ? `${summary}\n\n${t('profile.alreadyLatest')}` : summary,
+            );
+          } catch (e) {
+            Alert.alert(t('profile.restoreFailed'), errorDetail(e, t));
           }
         }),
       },
@@ -152,26 +171,34 @@ export default function ProfileScreen() {
         setCloudBackups(list);
         setCloudRestoreOpen(true);
       } catch (e) {
-        Alert.alert(t('profile.couldNotLoad'), t('common.error'));
+        Alert.alert(t('profile.couldNotLoad'), errorDetail(e, t));
       }
     });
   };
 
   const doCloudRestore = (date: string) => {
-    if (!cloud.uid) return;
+    if (!cloud.uid) {
+      Alert.alert(t('profile.cloudRestore'), t('profile.cloudNotConnected'));
+      return;
+    }
     Alert.alert(t('profile.cloudRestore'), t('profile.restoreCloudConfirm').replace('{date}', date), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.restore'),
         style: 'destructive',
         onPress: () => runBusy(t('common.loading'), async () => {
-          const res = await restoreCloudBackup(cloud.uid!, date);
-          setCloudRestoreOpen(false);
-          if (res.ok) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-            Alert.alert(t('profile.restored'), t('profile.restoredCloudSummary').replace('{date}', date));
-          } else {
-            Alert.alert(t('profile.restoreFailed'), t('common.error'));
+          try {
+            const res = await restoreCloudBackup(cloud.uid!, date);
+            setCloudRestoreOpen(false);
+            if (res.ok) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              Alert.alert(t('profile.restored'), t('profile.restoredCloudSummary').replace('{date}', date));
+            } else {
+              Alert.alert(t('profile.restoreFailed'), res.reason ?? t('common.error'));
+            }
+          } catch (e) {
+            setCloudRestoreOpen(false);
+            Alert.alert(t('profile.restoreFailed'), errorDetail(e, t));
           }
         }),
       },
@@ -228,7 +255,16 @@ export default function ProfileScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(t('profile.driveConnected'), t('profile.driveConnectedMessage'));
     } catch (e) {
-      Alert.alert(t('profile.driveConnectFailed'), t('common.error'));
+      // Never leave a half-connected state behind (it made "Back up" fail later).
+      await disconnectDrive().catch(() => {});
+      setDriveLinked(false);
+      // Closing the Google account picker is a choice, not an error.
+      const code = (e as { code?: string })?.code;
+      if (code === DRIVE_SCOPE_DENIED) {
+        Alert.alert(t('profile.driveConnectFailed'), t('profile.driveNeedsPermission'));
+      } else if (code !== 'SIGN_IN_CANCELLED') {
+        Alert.alert(t('profile.driveConnectFailed'), errorDetail(e, t));
+      }
     } finally {
       setDriveBusy(false);
     }
@@ -241,7 +277,16 @@ export default function ProfileScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(t('profile.backupNow'), t('profile.driveBackupComplete'));
     } catch (e) {
-      Alert.alert(t('profile.backupFailed'), t('common.error'));
+      const code = (e as { code?: string })?.code;
+      if (code === DRIVE_SIGNED_OUT || code === DRIVE_SCOPE_DENIED) {
+        setDriveLinked(false); // shows "Connect Google Drive" again
+        Alert.alert(
+          t('profile.backupFailed'),
+          code === DRIVE_SCOPE_DENIED ? t('profile.driveNeedsPermission') : t('profile.driveReconnect'),
+        );
+      } else {
+        Alert.alert(t('profile.backupFailed'), errorDetail(e, t));
+      }
     } finally {
       setDriveBusy(false);
     }
@@ -276,7 +321,7 @@ export default function ProfileScreen() {
       setDriveBackups(list);
       setDriveRestoreOpen(true);
     } catch (e) {
-      Alert.alert(t('profile.couldNotLoad'), t('common.error'));
+      Alert.alert(t('profile.couldNotLoad'), errorDetail(e, t));
     }
   });
 
@@ -387,7 +432,7 @@ export default function ProfileScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(t('profile.backupSaved'), t('profile.backupSavedMessage').replace('{date}', f.date));
     } catch (e) {
-      Alert.alert(t('profile.backupFailed'), t('common.error'));
+      Alert.alert(t('profile.backupFailed'), errorDetail(e, t));
     }
   });
 
@@ -690,6 +735,8 @@ export default function ProfileScreen() {
 
       {/* Connect cloud — email + password */}
       <Modal visible={cloudOpen} transparent animationType="slide" onRequestClose={() => setCloudOpen(false)}>
+        {/* Lift the sheet above the keyboard so both fields stay visible. */}
+        <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
         <Pressable style={styles.backdrop} onPress={() => setCloudOpen(false)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.sheetTitle}>{t('profile.connectCloud')}</Text>
@@ -701,17 +748,37 @@ export default function ProfileScreen() {
               placeholder={t('profile.email')}
               placeholderTextColor={Colors.textTertiary}
               autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
               keyboardType="email-address"
+              returnKeyType="next"
+              onSubmitEditing={() => cloudPwRef.current?.focus()}
             />
-            <TextInput
-              style={styles.input}
-              value={cloudPw}
-              onChangeText={setCloudPw}
-              placeholder={t('auth.password')}
-              placeholderTextColor={Colors.textTertiary}
-              secureTextEntry
-              autoCapitalize="none"
-            />
+            <View style={styles.pwRow}>
+              <TextInput
+                ref={cloudPwRef}
+                style={[styles.input, styles.pwInput]}
+                value={cloudPw}
+                onChangeText={setCloudPw}
+                placeholder={t('auth.password')}
+                placeholderTextColor={Colors.textTertiary}
+                secureTextEntry={!showCloudPw}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="password"
+                returnKeyType="go"
+                onSubmitEditing={connectCloud}
+              />
+              <Pressable
+                style={styles.pwEye}
+                onPress={() => setShowCloudPw((v) => !v)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={showCloudPw ? t('profile.hidePassword') : t('profile.showPassword')}
+              >
+                <Feather name={showCloudPw ? 'eye-off' : 'eye'} size={20} color={Colors.textSecondary} />
+              </Pressable>
+            </View>
             <Pressable
               style={[styles.primaryBtn, cloud.status === 'connecting' && { opacity: 0.6 }]}
               disabled={cloud.status === 'connecting'}
@@ -726,6 +793,7 @@ export default function ProfileScreen() {
             </Pressable>
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Restore from cloud — dated backups in Firebase */}
@@ -810,6 +878,36 @@ function Stat({ value, label, small, accent }: { value: string; label: string; s
   );
 }
 
+// Error text with the underlying reason (code/message), also logged so it shows
+// in `adb logcat` — "Something went wrong" alone gives nothing to act on.
+const errorDetail = (e: unknown, t: (k: string) => string): string => {
+  const err = e as { code?: string | number; message?: string };
+  const reason = [err?.code, err?.message].filter(Boolean).join(': ');
+  console.warn('[profile]', reason || e);
+  return reason ? `${t('common.error')}\n\n${reason}` : t('common.error');
+};
+
+// Firebase sign-in error -> a message that says what to fix.
+const cloudErrorText = (code: string | undefined, t: (k: string) => string): string => {
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return t('profile.cloudErrWrongPw');
+    case 'auth/invalid-email':
+      return t('profile.cloudErrEmail');
+    case 'auth/too-many-requests':
+      return t('profile.cloudErrTooMany');
+    case 'auth/network-request-failed':
+      return t('profile.cloudErrNetwork');
+    case 'auth/user-disabled':
+      return t('profile.cloudErrDisabled');
+    default:
+      return `${t('common.error')}${code ? ` (${code})` : ''}`;
+  }
+};
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
@@ -853,6 +951,10 @@ const styles = StyleSheet.create({
   sheetSub: { fontFamily: Typography.body, fontSize: 12, color: Colors.textTertiary, marginTop: 2, marginBottom: Spacing.sm },
   sheetCancel: { marginTop: Spacing.md, paddingVertical: Spacing.md, alignItems: 'center', borderRadius: Radius.lg, backgroundColor: Colors.surfaceElevated },
   sheetCancelText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textPrimary },
+  flex1: { flex: 1 },
+  pwRow: { justifyContent: 'center' },
+  pwInput: { paddingRight: 48 },
+  pwEye: { position: 'absolute', right: Spacing.md, top: Spacing.sm, bottom: 0, justifyContent: 'center' },
   input: { height: 48, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface, paddingHorizontal: Spacing.md, marginTop: Spacing.sm, fontFamily: Typography.body, fontSize: 15, color: Colors.textPrimary },
   primaryBtn: { marginTop: Spacing.md, paddingVertical: Spacing.md, alignItems: 'center', borderRadius: Radius.lg, backgroundColor: Colors.primary },
   primaryBtnText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textInverse },

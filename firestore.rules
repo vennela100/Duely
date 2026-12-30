@@ -8,6 +8,33 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
+    // Public customer statements, opened via https://<site>/s/{token}.
+    // The token is a random 20-char id and is the only key:
+    //  - anyone with the exact link may GET that one document (read-only);
+    //  - nobody may LIST/query the collection, so statements can't be browsed;
+    //  - only the signed-in owner who created a statement can change/delete it.
+    match /statements/{token} {
+      allow get: if token.size() >= 20;
+      allow list: if false;
+
+      allow create: if isOwnerWrite();
+      allow update: if isOwnerWrite()
+                    && resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+                    && resource.data.ownerUid == request.auth.uid;
+
+      function isOwnerWrite() {
+        let d = request.resource.data;
+        return request.auth != null
+          && token.size() >= 20
+          && d.keys().hasOnly(['ownerUid', 'updatedAt', 'payload'])
+          && d.ownerUid == request.auth.uid
+          && d.updatedAt is string
+          && d.payload is string
+          && d.payload.size() < 900000;
+      }
+    }
+
     // Everything else is denied by default.
   }
 }

@@ -41,6 +41,20 @@ export const connectDrive = async (): Promise<{ email: string | null }> => {
   configure();
   await GoogleSignin.hasPlayServices();
   const info = await GoogleSignin.signIn();
+  // v16 returns { type: 'cancelled' } instead of throwing when the picker is closed.
+  if ((info as { type?: string })?.type === 'cancelled') {
+    throw Object.assign(new Error('Google sign-in was cancelled'), { code: 'SIGN_IN_CANCELLED' });
+  }
+  // Google's consent screen lets the user untick the Drive permission while still
+  // signing in. Ask once more if it's missing; refuse to link without it (Drive
+  // calls would all fail with 403 "insufficient scopes").
+  if (!grantedScopes(info).includes(DRIVE_SCOPE)) {
+    const more = await GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] });
+    if (!grantedScopes(more).includes(DRIVE_SCOPE)) throw driveScopeDenied();
+  }
+  // Only mark linked once we can actually get a Drive token — a half-finished
+  // sign-in used to leave "connected" set with no Google session behind it.
+  await GoogleSignin.getTokens();
   await AsyncStorage.setItem(LINKED_KEY, '1');
   // userInfo shape differs across versions — read defensively.
   const email =
@@ -59,9 +73,29 @@ export const disconnectDrive = async (): Promise<void> => {
 export const isDriveLinked = async (): Promise<boolean> =>
   (await AsyncStorage.getItem(LINKED_KEY)) === '1';
 
+export const DRIVE_SIGNED_OUT = 'DRIVE_SIGNED_OUT';
+export const DRIVE_SCOPE_DENIED = 'DRIVE_SCOPE_DENIED';
+
+const driveScopeDenied = () =>
+  Object.assign(new Error('Google Drive permission was not allowed'), { code: DRIVE_SCOPE_DENIED });
+
+// Scopes the user actually granted, from a signIn / addScopes / signInSilently result.
+const grantedScopes = (res: unknown): string[] =>
+  (res as { data?: { scopes?: string[] } } | null)?.data?.scopes ?? [];
+
 const accessToken = async (): Promise<string> => {
   configure();
-  await GoogleSignin.signInSilently();
+  // v16 returns { type: 'noSavedCredentialFound' } instead of throwing when the
+  // Google session is gone. Unlink so the UI offers "Connect" again.
+  const res = await GoogleSignin.signInSilently();
+  if ((res as { type?: string })?.type === 'noSavedCredentialFound') {
+    await AsyncStorage.multiRemove([LINKED_KEY, FOLDER_KEY]);
+    throw Object.assign(new Error('Google Drive sign-in expired. Connect Google Drive again.'), { code: DRIVE_SIGNED_OUT });
+  }
+  if (!grantedScopes(res).includes(DRIVE_SCOPE)) {
+    await AsyncStorage.multiRemove([LINKED_KEY, FOLDER_KEY]);
+    throw driveScopeDenied();
+  }
   const { accessToken: tok } = await GoogleSignin.getTokens();
   return tok;
 };

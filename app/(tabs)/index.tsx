@@ -10,7 +10,7 @@ import * as Print from 'expo-print';
 
 import { Calendar } from '@/components/ui/Calendar';
 import { Avatar } from '@/components/ui/Avatar';
-import { LineChart } from '@/components/charts/LineChart';
+import { CashFlowChart } from '@/components/charts/CashFlowChart';
 import { useDashboardStats, useRangeAnalytics } from '@/hooks/useAnalytics';
 import { useEntriesInRange } from '@/hooks/useCollection';
 import { useCustomers } from '@/hooks/useCustomers';
@@ -60,7 +60,7 @@ export default function ReportsScreen() {
   const lentTxns = useMemo(() => rangeEntries.filter((e) => e.kind === 'given'), [rangeEntries]);
   const rangeNet = analytics.receivedTotal - analytics.givenTotal;
 
-  const chartData = useMemo(() => analytics.series.map((s) => ({ label: s.label, value: s.total })), [analytics.series]);
+  const chartData = useMemo(() => analytics.series.map((s) => ({ label: s.label, received: s.total, given: s.given })), [analytics.series]);
 
   const outstandingList = useMemo(
     () =>
@@ -251,7 +251,7 @@ export default function ReportsScreen() {
           <Text style={styles.chartTitle}>{t('reports.cashFlow')}</Text>
           <Text style={styles.chartSub}>{formatDisplay(from)} – {formatDisplay(to)}</Text>
           <View style={{ height: Spacing.md }} />
-          <LineChart data={chartData} height={190} />
+          <CashFlowChart data={chartData} height={230} receivedLabel={t('common.collected')} givenLabel={t('common.given')} />
         </View>
 
         {/* Transactions */}
@@ -305,7 +305,7 @@ export default function ReportsScreen() {
                   <View key={o.id}>
                     <View style={styles.osRow}>
                       <Avatar name={o.name} photo={o.photo} size={40} />
-                      <Text style={styles.osName} numberOfLines={1}>{o.name}</Text>
+                      <Text style={styles.osName} numberOfLines={2}>{o.name}</Text>
                       <Text style={[styles.osDue, { color: negative ? Colors.amountNegative : Colors.amountPositive }]}>{formatINR(o.amount)}</Text>
                     </View>
                     {i < (sheetData.people?.length ?? 0) - 1 ? <View style={styles.divider} /> : null}
@@ -379,7 +379,7 @@ const TxnRow = React.memo(function TxnRow({ e, last, delay, animate, t }: { e: C
           <Feather name={given ? 'arrow-up-right' : 'arrow-down-left'} size={15} color={given ? Colors.amountNegative : Colors.amountPositive} />
         </View>
         <View style={styles.txnMid}>
-          <Text style={styles.txnName} numberOfLines={1}>{e.customerName}</Text>
+          <Text style={styles.txnName} numberOfLines={2}>{e.customerName}</Text>
           <Text style={styles.txnDate}>{formatDisplay(e.date)} · {given ? t('common.given') : t('common.received')}</Text>
         </View>
         <Text style={[styles.txnAmount, { color: given ? Colors.amountNegative : Colors.amountPositive }]}>{given ? '−' : '+'}{formatINR(e.amount)}</Text>
@@ -405,52 +405,52 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   switchOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   switchCard: { ...Glass, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.surface, borderRadius: Radius.full, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
-  switchText: { fontFamily: Typography.bodyMedium, fontSize: 13, color: Colors.textPrimary },
+  switchText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textPrimary },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.sm },
-  title: { fontFamily: Typography.display, fontSize: 32, color: Colors.textPrimary, letterSpacing: -0.8 },
+  title: { fontFamily: Typography.display, fontSize: 34, color: Colors.textPrimary, letterSpacing: -0.8 },
   iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
   exportPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.border },
-  exportPillText: { fontFamily: Typography.bodyMedium, fontSize: 13, color: Colors.textPrimary },
+  exportPillText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textPrimary },
 
   headline: { flexDirection: 'row', alignItems: 'flex-start', marginTop: Spacing.lg, padding: Spacing.lg, borderRadius: Radius.xl, ...Glass },
   hl: { flex: 1 },
   hlLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   hlSep: { width: 1, height: 52, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
-  hlLabel: { fontFamily: Typography.body, fontSize: 12, color: Colors.textTertiary },
-  hlValue: { fontFamily: Typography.display, fontSize: 25, letterSpacing: -1, marginTop: 4 },
-  hlHint: { fontFamily: Typography.body, fontSize: 11, color: Colors.textTertiary, marginTop: 4 },
+  hlLabel: { fontFamily: Typography.body, fontSize: 14, color: Colors.textTertiary },
+  hlValue: { fontFamily: Typography.display, fontSize: 27, letterSpacing: -1, marginTop: 4 },
+  hlHint: { fontFamily: Typography.body, fontSize: 13, color: Colors.textTertiary, marginTop: 4 },
 
-  sectionLabel: { fontFamily: Typography.bodyMedium, fontSize: 11, color: Colors.textTertiary, letterSpacing: 1, marginTop: Spacing.xl, marginBottom: Spacing.sm },
+  sectionLabel: { fontFamily: Typography.bodyMedium, fontSize: 13, color: Colors.textTertiary, letterSpacing: 1, marginTop: Spacing.xl, marginBottom: Spacing.sm },
   rangePills: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   rangePill: { flex: 1, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, ...Glass },
-  rangePillLabel: { fontFamily: Typography.body, fontSize: 11, color: Colors.textTertiary },
-  rangePillValue: { fontFamily: Typography.heading, fontSize: 14, color: Colors.textPrimary, marginTop: 2 },
+  rangePillLabel: { fontFamily: Typography.body, fontSize: 13, color: Colors.textTertiary },
+  rangePillValue: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary, marginTop: 2 },
   presetRow: { gap: Spacing.xs, marginTop: Spacing.sm, paddingRight: Spacing.lg },
   preset: { paddingVertical: 7, paddingHorizontal: Spacing.md, borderRadius: Radius.full, backgroundColor: Colors.surfaceElevated },
   presetActive: { backgroundColor: Colors.primary },
-  presetText: { fontFamily: Typography.bodyMedium, fontSize: 13, color: Colors.textSecondary },
+  presetText: { fontFamily: Typography.bodyMedium, fontSize: 15, color: Colors.textSecondary },
   presetTextActive: { color: Colors.textInverse },
 
   statsCard: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.xl, padding: Spacing.lg, marginTop: Spacing.md, ...Glass },
   csSep: { width: 1, height: 38, backgroundColor: Colors.border, marginHorizontal: Spacing.sm },
   cs: { flex: 1 },
-  csLabel: { fontFamily: Typography.body, fontSize: 12, color: Colors.textTertiary },
-  csValue: { fontFamily: Typography.display, fontSize: 19, letterSpacing: -0.5, marginTop: 4 },
+  csLabel: { fontFamily: Typography.body, fontSize: 14, color: Colors.textTertiary },
+  csValue: { fontFamily: Typography.display, fontSize: 21, letterSpacing: -0.5, marginTop: 4 },
   chartCard: { borderRadius: Radius.xl, padding: Spacing.lg, marginTop: Spacing.md, ...Glass },
-  chartTitle: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary, letterSpacing: -0.3 },
-  chartSub: { fontFamily: Typography.body, fontSize: 12, color: Colors.textTertiary, marginTop: 2 },
+  chartTitle: { fontFamily: Typography.heading, fontSize: 18, color: Colors.textPrimary, letterSpacing: -0.3 },
+  chartSub: { fontFamily: Typography.body, fontSize: 14, color: Colors.textTertiary, marginTop: 2 },
 
   txnHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.xl, marginBottom: Spacing.sm },
-  sectionTitle: { fontFamily: Typography.display, fontSize: 20, color: Colors.textPrimary, letterSpacing: -0.5 },
-  txnCount: { fontFamily: Typography.heading, fontSize: 14, color: Colors.textTertiary },
-  empty: { fontFamily: Typography.body, fontSize: 14, color: Colors.textTertiary, textAlign: 'center', marginVertical: Spacing.lg },
+  sectionTitle: { fontFamily: Typography.display, fontSize: 22, color: Colors.textPrimary, letterSpacing: -0.5 },
+  txnCount: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textTertiary },
+  empty: { fontFamily: Typography.body, fontSize: 16, color: Colors.textTertiary, textAlign: 'center', marginVertical: Spacing.lg },
   txnRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   txnIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   txnMid: { flex: 1, minWidth: 0 },
-  txnName: { fontFamily: Typography.heading, fontSize: 15, color: Colors.textPrimary },
-  txnDate: { fontFamily: Typography.body, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  txnAmount: { fontFamily: Typography.heading, fontSize: 16, letterSpacing: -0.3 },
+  txnName: { fontFamily: Typography.heading, fontSize: 20, color: Colors.textPrimary },
+  txnDate: { fontFamily: Typography.body, fontSize: 14, color: Colors.textSecondary, marginTop: 2 },
+  txnAmount: { fontFamily: Typography.heading, fontSize: 18, letterSpacing: -0.3 },
   divider: { height: 1, backgroundColor: Colors.borderLight, marginLeft: 50 },
 
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
@@ -458,30 +458,30 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.lg, paddingBottom: Spacing.xxl },
   sheetGrab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.border, marginBottom: Spacing.md },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
-  sheetTitle: { fontFamily: Typography.display, fontSize: 22, color: Colors.textPrimary, letterSpacing: -0.5 },
-  sheetSub: { fontFamily: Typography.body, fontSize: 13, color: Colors.textSecondary, marginTop: 2 },
+  sheetTitle: { fontFamily: Typography.display, fontSize: 24, color: Colors.textPrimary, letterSpacing: -0.5 },
+  sheetSub: { fontFamily: Typography.body, fontSize: 15, color: Colors.textSecondary, marginTop: 2 },
   sheetClose: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
   osRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
-  osName: { flex: 1, fontFamily: Typography.heading, fontSize: 15, color: Colors.textPrimary },
-  osDue: { fontFamily: Typography.heading, fontSize: 16, letterSpacing: -0.3 },
+  osName: { flex: 1, fontFamily: Typography.heading, fontSize: 20, color: Colors.textPrimary },
+  osDue: { fontFamily: Typography.heading, fontSize: 18, letterSpacing: -0.3 },
   calcBox: { paddingVertical: Spacing.sm },
   calcRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: Spacing.md },
-  calcLabel: { fontFamily: Typography.body, fontSize: 15, color: Colors.textSecondary },
-  calcVal: { fontFamily: Typography.heading, fontSize: 17, letterSpacing: -0.3 },
-  calcNet: { fontFamily: Typography.display, fontSize: 22 },
+  calcLabel: { fontFamily: Typography.body, fontSize: 17, color: Colors.textSecondary },
+  calcVal: { fontFamily: Typography.heading, fontSize: 19, letterSpacing: -0.3 },
+  calcNet: { fontFamily: Typography.display, fontSize: 24 },
   calcLine: { height: 1, backgroundColor: Colors.border, marginVertical: Spacing.xs },
 
   exportBackdrop: { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   exportCard: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.lg, paddingBottom: Spacing.xxl },
-  exportTitle: { fontFamily: Typography.display, fontSize: 20, color: Colors.textPrimary, letterSpacing: -0.5 },
-  exportSub: { fontFamily: Typography.body, fontSize: 13, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.lg },
+  exportTitle: { fontFamily: Typography.display, fontSize: 22, color: Colors.textPrimary, letterSpacing: -0.5 },
+  exportSub: { fontFamily: Typography.body, fontSize: 15, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.lg },
   exportGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   exportBtn: { width: '47.5%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.md, paddingHorizontal: Spacing.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border },
-  exportBtnText: { fontFamily: Typography.heading, fontSize: 14, color: Colors.textPrimary },
+  exportBtnText: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary },
   exportCancel: { marginTop: Spacing.md, paddingVertical: Spacing.md, alignItems: 'center' },
-  exportCancelText: { fontFamily: Typography.heading, fontSize: 15, color: Colors.textSecondary },
+  exportCancelText: { fontFamily: Typography.heading, fontSize: 17, color: Colors.textSecondary },
 
   calBackdrop: { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'center', paddingHorizontal: Spacing.lg },
   calSheet: { backgroundColor: Colors.surface, borderRadius: Radius.xl, padding: Spacing.lg },
-  calTitle: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary, marginBottom: Spacing.md, textAlign: 'center' },
+  calTitle: { fontFamily: Typography.heading, fontSize: 18, color: Colors.textPrimary, marginBottom: Spacing.md, textAlign: 'center' },
 });

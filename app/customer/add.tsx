@@ -19,10 +19,14 @@ import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { useContactPicker } from '@/hooks/useContacts';
+import { useSMSAvailability } from '@/hooks/useSMS';
 import { useUIStore } from '@/store/ui.store';
 import { createCustomer } from '@/services/customers.service';
+import { getPreferredSmsSubscriptionId } from '@/services/directSms';
+import { sendLoanSMS } from '@/services/sms.service';
+import { getStatementLink } from '@/services/statements';
 import { calcDailyAmount, calcEndDate, calcProfit } from '@/utils/calc';
-import { formatINR, normalizePhone } from '@/utils/format';
+import { formatAmountInput, formatINR, normalizePhone } from '@/utils/format';
 import { formatDisplay, today } from '@/utils/date';
 import { useT } from '@/utils/i18n';
 
@@ -38,6 +42,8 @@ export default function AddCustomerScreen() {
   const insets = useSafeAreaInsets();
   const user = useUIStore((s) => s.user);
   const showToast = useUIStore((s) => s.showToast);
+  const msgLang = useUIStore((s) => s.msgLang);
+  const { available: smsAvailable } = useSMSAvailability();
   const { pick, picking } = useContactPicker();
   const t = useT();
 
@@ -116,6 +122,24 @@ export default function AddCustomerScreen() {
         },
       });
       showToast(`${name.trim()} ${t('addCustomer.added')}`, 'success');
+
+      // Opening message: how much the customer took, the date, and their
+      // statement link (when cloud sync is on). The customer is already saved,
+      // so an SMS or link failure only shows a toast / drops the link line.
+      if (smsAvailable === true && given > 0) {
+        const link = await getStatementLink(id).catch(() => null);
+        const sms = await sendLoanSMS({
+          customerName: name.trim(),
+          phone: normalizePhone(phone),
+          givenAmount: given,
+          date: startDate,
+          lang: msgLang,
+          simSubscriptionId: await getPreferredSmsSubscriptionId(),
+          link,
+        }).catch(() => ({ ok: false }));
+        if (!sms.ok) showToast(t('addCustomer.smsNotSent'), 'error');
+      }
+
       router.replace(`/customer/${id}`);
     } catch {
       showToast(t('addCustomer.couldNotAdd'), 'error');
@@ -177,7 +201,7 @@ export default function AddCustomerScreen() {
           <Input
             label={t('addCustomer.dealAmount')}
             value={dealAmount}
-            onChangeText={setDealAmount}
+            onChangeText={(v) => setDealAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.deal}
@@ -187,7 +211,7 @@ export default function AddCustomerScreen() {
           <Input
             label={t('addCustomer.givenAmount')}
             value={givenAmount}
-            onChangeText={setGivenAmount}
+            onChangeText={(v) => setGivenAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.given}

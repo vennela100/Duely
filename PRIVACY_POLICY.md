@@ -17,6 +17,7 @@ You, the lender using the app, control all data you enter. The developer does no
 1. **On your device:** the main copy, in the app's private storage. The app also keeps a daily backup copy on the device.
 2. **Cloud sync (when you sign in):** your records are synced to **Google Firebase (Cloud Firestore)**, with dated daily backups, in a private space tied to your account so you can recover them on a new phone. Sign-in uses **Firebase Authentication** (email and password). Security rules allow only you, signed in to your account, to read or write this data.
 3. **Google Drive (optional):** if you connect Google Drive, a backup copy is saved to a "Duely Backups" folder in **your own** Drive. The app uses the `drive.file` scope, so it can only see files it created, not your other Drive files.
+4. **Customer statement links (when cloud sync is on):** SMS messages sent to a customer include a link to their statement. A read-only copy of **that customer's** transactions (their name, dates, amounts, given/received, and balance due) is stored in Cloud Firestore and shown at a secret web address (`https://duely-d2e9d.web.app/s/...`). It does not include phone numbers, addresses, notes or photos. Anyone who has the exact link can view that one statement, so share it only with the customer. Statements cannot be searched or listed, only you can change them, and a customer's statement is deleted when you delete that customer.
 
 ## Permissions and why they are needed
 - **Contacts (read):** to let you pick a contact when adding a customer. Contacts are read on your device only; your contacts list is never uploaded. Only the details of customers you add are saved.
@@ -28,7 +29,7 @@ You, the lender using the app, control all data you enter. The developer does no
 - **Vibrate:** for touch feedback.
 
 ## What we do NOT do
-- We do **not** sell, rent, or share your data with third parties.
+- We do **not** sell, rent, or share your data with third parties. The only data visible outside your account is each customer's own statement, reachable only through the link in the SMS sent to them.
 - We do **not** read your SMS messages, call logs, or your full contacts list off the device.
 - We do **not** use advertising, analytics, or tracking services.
 

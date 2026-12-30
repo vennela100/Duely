@@ -17,7 +17,7 @@ import { useUIStore } from '@/store/ui.store';
 import { recordGiven } from '@/services/collections.service';
 import { getPreferredSmsSubscriptionId } from '@/services/directSms';
 import { remainingAmount } from '@/utils/calc';
-import { formatINR } from '@/utils/format';
+import { formatAmountInput, formatINR } from '@/utils/format';
 import { today, formatDisplay } from '@/utils/date';
 import { useT } from '@/utils/i18n';
 
@@ -29,8 +29,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 const groupINR = (digits: string): string => {
   if (!digits) return '0';
   const [intPart, decPart] = digits.split('.');
-  const n = parseInt(intPart || '0', 10);
-  const grouped = n.toLocaleString('en-IN');
+  const grouped = formatAmountInput(intPart || '0');
   return decPart !== undefined ? `${grouped}.${decPart.slice(0, 2)}` : grouped;
 };
 
@@ -132,7 +131,7 @@ export default function TxnScreen() {
         <Text style={[styles.kindLabel, { color: accent }]}>
           {(isReceived ? t('txn.youReceived') : t('txn.youGave')).toUpperCase()}
         </Text>
-        <Animated.Text key={raw} entering={FadeIn.duration(120)} style={styles.amount}>
+        <Animated.Text key={raw} entering={FadeIn.duration(120)} style={[styles.amount, { color: accent }]}>
           ₹{groupINR(raw)}
         </Animated.Text>
         <View style={[styles.amountLine, { backgroundColor: accent }]} />

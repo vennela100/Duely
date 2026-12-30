@@ -31,7 +31,7 @@ import {
   setPreferredSmsSubscriptionId,
   type SmsSubscription,
 } from '@/services/directSms';
-import { formatINR } from '@/utils/format';
+import { formatAmountInput, formatINR } from '@/utils/format';
 import { today } from '@/utils/date';
 import { remainingAmount } from '@/utils/calc';
 import type { CollectionEntry, Customer, PaymentMethod } from '@/types';
@@ -45,11 +45,6 @@ export interface CollectionEntryModalProps {
 }
 
 const METHODS: PaymentMethod[] = ['cash', 'upi', 'other'];
-
-const formatGrouped = (n: number): string => {
-  if (!Number.isFinite(n)) return '0';
-  return Math.round(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
-};
 
 const parseAmount = (raw: string): number => {
   const digits = raw.replace(/[^\d]/g, '');
@@ -66,18 +61,17 @@ interface AmountInputProps {
 function BigAmountInput({ value, onChange, customer }: AmountInputProps) {
   const t = useT();
   const inputRef = useRef<TextInput>(null);
-  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 280);
     return () => clearTimeout(t);
   }, []);
 
+  // Grouped with commas while typing too: 10000 → 10,000.
   const display = useMemo(() => {
     const n = parseAmount(value);
-    if (focused) return n === 0 ? '' : String(n);
-    return formatGrouped(n);
-  }, [value, focused]);
+    return n === 0 ? '' : formatAmountInput(String(n));
+  }, [value]);
 
   const remaining = remainingAmount(customer);
   const dayNumber = customer.daysCollected + 1;
@@ -90,13 +84,11 @@ function BigAmountInput({ value, onChange, customer }: AmountInputProps) {
           ref={inputRef}
           value={display}
           onChangeText={(t) => onChange(t.replace(/[^\d]/g, ''))}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           keyboardType="numeric"
           style={amountStyles.input}
           placeholder="0"
           placeholderTextColor={Colors.textTertiary}
-          maxLength={9}
+          maxLength={12}
           selectionColor={Colors.primary}
         />
       </View>

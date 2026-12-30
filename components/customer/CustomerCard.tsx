@@ -63,13 +63,13 @@ export function CustomerCard({ customer, onPress, onLongPress }: CustomerCardPro
     >
       <Avatar name={customer.name} photo={customer.photo} size={48} />
       <View style={styles.mid}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1}>{customer.name}</Text>
+        <Text style={styles.name} numberOfLines={2}>{customer.name}</Text>
+        <View style={styles.subRow}>
           <View style={[styles.badge, { backgroundColor: badge.bg }]}>
             <Text style={[styles.badgeText, { color: badge.fg }]}>{badge.label}</Text>
           </View>
+          <Text style={styles.sub} numberOfLines={1}>{sub}</Text>
         </View>
-        <Text style={styles.sub} numberOfLines={1}>{sub}</Text>
       </View>
       <View style={styles.right}>
         {settled ? (
@@ -96,13 +96,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   mid: { flex: 1, minWidth: 0, flexShrink: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  name: { fontFamily: Typography.heading, fontSize: 16, color: Colors.textPrimary, letterSpacing: -0.3, flexShrink: 1 },
+  name: { fontFamily: Typography.heading, fontSize: 20, color: Colors.textPrimary, letterSpacing: -0.3 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: 4 },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.full },
-  badgeText: { fontFamily: Typography.bodyMedium, fontSize: 10, letterSpacing: 0.2 },
-  sub: { fontFamily: Typography.body, fontSize: 13, color: Colors.textSecondary, marginTop: 3 },
+  badgeText: { fontFamily: Typography.bodyMedium, fontSize: 12, letterSpacing: 0.2 },
+  sub: { fontFamily: Typography.body, fontSize: 15, color: Colors.textSecondary, flexShrink: 1 },
   right: { alignItems: 'flex-end', minWidth: 76, marginLeft: Spacing.sm },
-  amount: { fontFamily: Typography.heading, fontSize: 17, color: Colors.amountNegative, letterSpacing: -0.3 },
-  settled: { fontFamily: Typography.heading, fontSize: 15, color: Colors.amountPositive },
-  rightLabel: { fontFamily: Typography.body, fontSize: 11, color: Colors.textTertiary, marginTop: 3 },
+  amount: { fontFamily: Typography.heading, fontSize: 19, color: Colors.amountNegative, letterSpacing: -0.3 },
+  settled: { fontFamily: Typography.heading, fontSize: 17, color: Colors.amountPositive },
+  rightLabel: { fontFamily: Typography.body, fontSize: 13, color: Colors.textTertiary, marginTop: 3 },
 });
