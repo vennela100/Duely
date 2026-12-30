@@ -22,7 +22,7 @@ import { useContactPicker } from '@/hooks/useContacts';
 import { useUIStore } from '@/store/ui.store';
 import { createCustomer } from '@/services/customers.service';
 import { calcDailyAmount, calcEndDate, calcProfit } from '@/utils/calc';
-import { formatINR, normalizePhone } from '@/utils/format';
+import { formatAmountInput, formatINR, normalizePhone } from '@/utils/format';
 import { formatDisplay, today } from '@/utils/date';
 import { useT } from '@/utils/i18n';
 
@@ -177,7 +177,7 @@ export default function AddCustomerScreen() {
           <Input
             label={t('addCustomer.dealAmount')}
             value={dealAmount}
-            onChangeText={setDealAmount}
+            onChangeText={(v) => setDealAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.deal}
@@ -187,7 +187,7 @@ export default function AddCustomerScreen() {
           <Input
             label={t('addCustomer.givenAmount')}
             value={givenAmount}
-            onChangeText={setGivenAmount}
+            onChangeText={(v) => setGivenAmount(formatAmountInput(v))}
             keyboardType="numeric"
             prefix="₹"
             error={errors.given}

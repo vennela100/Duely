@@ -33,7 +33,7 @@ import { BrandBar } from '@/components/ui/BrandBar';
 import type { Customer, CustomerStatus } from '@/types';
 
 type Filter = 'all' | CustomerStatus;
-type SortKey = 'name' | 'amount' | 'endDate' | 'daysRemaining';
+type SortKey = 'recent' | 'name' | 'amount' | 'endDate' | 'daysRemaining';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'customers.all' },
@@ -44,6 +44,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'recent', label: 'customers.recent' },
   { key: 'name', label: 'customers.name' },
   { key: 'amount', label: 'customers.amount' },
   { key: 'endDate', label: 'customers.endDate' },
@@ -60,7 +61,7 @@ export default function CustomersScreen() {
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [sortKey, setSortKey] = useState<SortKey>('recent');
   const [sortOpen, setSortOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [menuFor, setMenuFor] = useState<Customer | null>(null);
@@ -100,6 +101,9 @@ export default function CustomersScreen() {
     const sorted = [...list];
     sorted.sort((a, b) => {
       switch (sortKey) {
+        case 'recent':
+          // Most recently added/updated (new customer, new entry, edit) first.
+          return (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt);
         case 'name':
           return a.name.localeCompare(b.name);
         case 'amount':
@@ -200,7 +204,7 @@ export default function CustomersScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.sortValue}>
-            {t(SORT_OPTIONS.find((o) => o.key === sortKey)?.label ?? 'customers.name')}
+            {t(SORT_OPTIONS.find((o) => o.key === sortKey)?.label ?? 'customers.recent')}
           </Text>
           <Feather name="chevron-down" size={14} color={Colors.textSecondary} />
         </Pressable>

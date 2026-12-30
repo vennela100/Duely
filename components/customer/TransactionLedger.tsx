@@ -93,9 +93,17 @@ export function TransactionLedger({ customerId }: TransactionLedgerProps) {
       });
     }
 
+    // Balances are computed oldest→newest above; display newest first:
+    // today on top, then yesterday, etc. Within a day, latest entry first.
+    // The opening deal always sits at the very bottom.
+    const display = bubbles
+      .filter((b) => !b.opening)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+    display.push(opening);
+
     const out: Row[] = [];
     let lastDay = '';
-    for (const b of bubbles) {
+    for (const b of display) {
       const label = dateChip(b.date, t('common.today'), t('common.yesterday'), locale);
       if (label !== lastDay) {
         out.push({ type: 'date', key: `d-${b.id}`, label });

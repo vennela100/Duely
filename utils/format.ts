@@ -25,6 +25,13 @@ export const formatINRDecimal = (amount: number): string => {
   return `${sign}₹${groupIndian(intPart)}.${dec}`;
 };
 
+// Live-format a typed amount for a TextInput: "100000" → "1,00,000".
+// Strips anything that isn't a digit so pasted/edited text stays clean.
+export const formatAmountInput = (raw: string): string => {
+  const digits = raw.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+  return groupIndian(digits);
+};
+
 export const normalizePhone = (raw: string): string => {
   const digits = raw.replace(/[^\d+]/g, '');
   if (digits.startsWith('+')) return digits;

@@ -44,3 +44,6 @@ yarn-error.*
 *.apk
 *.aab
 .expo-run/
+
+# Native module build output
+modules/*/android/build/

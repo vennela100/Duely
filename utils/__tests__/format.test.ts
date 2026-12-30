@@ -1,4 +1,5 @@
 import {
+  formatAmountInput,
   formatINR,
   formatINRDecimal,
   normalizePhone,
@@ -106,5 +107,23 @@ describe('truncate', () => {
   it('leaves short strings untouched', () => {
     expect(truncate('Hi', 5)).toBe('Hi');
     expect(truncate('Hello', 5)).toBe('Hello');
+  });
+});
+
+describe('formatAmountInput', () => {
+  it('groups typed digits Indian-style', () => {
+    expect(formatAmountInput('10000')).toBe('10,000');
+    expect(formatAmountInput('100000')).toBe('1,00,000');
+    expect(formatAmountInput('999')).toBe('999');
+  });
+
+  it('re-formats text that already has commas', () => {
+    expect(formatAmountInput('10,0000')).toBe('1,00,000');
+  });
+
+  it('strips non-digits and leading zeros', () => {
+    expect(formatAmountInput('₹ 05a00')).toBe('500');
+    expect(formatAmountInput('')).toBe('');
+    expect(formatAmountInput('0')).toBe('0');
   });
 });
